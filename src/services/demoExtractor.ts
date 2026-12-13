@@ -6,6 +6,7 @@ import {
   type InvoiceExtraction,
   type SchemaId,
 } from "../schemas/extractionSchemas";
+import { TRANSLATIONS } from "../i18n/translations";
 import type { ExtractionResponse } from "./geminiClient";
 
 function parseMoney(raw: string): number {
@@ -19,14 +20,17 @@ function parseMoney(raw: string): number {
 }
 
 function parseExpenseDemo(text: string): ExpenseExtraction {
-  if (text.trim() === EXTRACTION_SCHEMAS.expense.sampleInput.trim()) {
+  if (
+    text.trim() === EXTRACTION_SCHEMAS.expense.sampleInput.trim() ||
+    text.trim() === TRANSLATIONS.pt.schemas.expense.sampleInput.trim()
+  ) {
     return {
       merchant: "Supermercado Central Ltda",
       date: "2026-04-12",
       currency: "BRL",
       totalAmount: 79.9,
-      paymentMethod: "Credit Card (Nubank)",
-      category: "Groceries",
+      paymentMethod: "Cartão de Crédito (Nubank)",
+      category: "Mercado / Groceries",
       lineItems: [
         { name: "Cafe Especial Graos 500g", quantity: 1, unitPrice: 34.9 },
         { name: "Leite Integral 1L", quantity: 2, unitPrice: 5.9 },
@@ -92,6 +96,26 @@ function parseInvoiceDemo(text: string): InvoiceExtraction {
         { description: "Managed PostgreSQL Cluster (1 month)", quantity: 1, amount: 25 },
         { description: "Object Storage & CDN Bandwidth (200 GB)", quantity: 1, amount: 12 },
         { description: "Automated Daily Snapshots (1 unit)", quantity: 1, amount: 5 },
+      ],
+    };
+  }
+
+  if (text.trim() === TRANSLATIONS.pt.schemas.invoice.sampleInput.trim()) {
+    return {
+      invoiceNumber: "INV-2026-0842",
+      vendor: "Northstar Cloud Services Ltda.",
+      customer: "Murillo Studio Digital",
+      issueDate: "2026-04-01",
+      dueDate: "2026-04-15",
+      currency: "BRL",
+      subtotal: 210,
+      tax: 16.8,
+      total: 226.8,
+      status: "pending",
+      lineItems: [
+        { description: "Cluster PostgreSQL Gerenciado (1 mês)", quantity: 1, amount: 125 },
+        { description: "Object Storage & CDN (200 GB)", quantity: 1, amount: 60 },
+        { description: "Backups Automáticos Diários (1 unid.)", quantity: 1, amount: 25 },
       ],
     };
   }
@@ -164,6 +188,34 @@ function parseActionItemsDemo(text: string): ActionItemsExtraction {
     };
   }
 
+  if (text.trim() === TRANSLATIONS.pt.schemas.action_items.sampleInput.trim()) {
+    return {
+      summary: "Alinhamento de sprint para a versão v1.9 cobrindo políticas RLS no Supabase, arquivos de teste OFX/CSV e manifesto offline do PWA.",
+      sentiment: "positive",
+      tasks: [
+        {
+          title: "Finalizar políticas de Row Level Security no Supabase para divisão de gastos",
+          owner: "Murillo",
+          dueDate: "2026-04-14",
+          priority: "high",
+        },
+        {
+          title: "Exportar arquivos de teste OFX e conferir codificação CSV",
+          owner: "Ana",
+          dueDate: "2026-04-16",
+          priority: "medium",
+        },
+        {
+          title: "Atualizar manifesto de cache offline do PWA",
+          owner: "Lucas",
+          dueDate: "2026-04-20",
+          priority: "low",
+        },
+      ],
+      tags: ["alinhamento", "supabase-rls", "pwa", "v1.9"],
+    };
+  }
+
   const lines = text
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -183,7 +235,11 @@ function parseActionItemsDemo(text: string): ActionItemsExtraction {
 
   return {
     summary: text.split(/\r?\n/).find((l) => l.trim().length > 10)?.trim() || "Extracted notes summary.",
-    sentiment: /urgent|blocker|critical/i.test(text) ? "urgent" : /excited|great|awesome/i.test(text) ? "positive" : "neutral",
+    sentiment: /urgent|blocker|critical|urgente/i.test(text)
+      ? "urgent"
+      : /excited|great|awesome|empolgados/i.test(text)
+      ? "positive"
+      : "neutral",
     tasks: tasks.length > 0 ? tasks : [{ title: text.slice(0, 90), owner: "Unassigned", dueDate: "TBD", priority: "medium" }],
     tags: ["notes", "structured-extraction"],
   };
@@ -194,7 +250,6 @@ export async function extractWithDemoEngine(
   inputText: string
 ): Promise<ExtractionResponse> {
   const startedAt = performance.now();
-  // Brief simulated processing delay for realistic UX
   await new Promise((resolve) => setTimeout(resolve, 260));
 
   let data: ExtractedRecord;

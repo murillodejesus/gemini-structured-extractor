@@ -21,14 +21,27 @@ import {
   type GeminiModelId,
 } from "./services/geminiClient";
 import { extractWithDemoEngine } from "./services/demoExtractor";
+import { TRANSLATIONS, type Language } from "./i18n/translations";
 import { OutputPanel } from "./components/OutputPanel";
 import { SchemaInspector } from "./components/SchemaInspector";
 
 type RightTab = "output" | "schema" | "payload";
 
+function getInitialLanguage(): Language {
+  if (typeof window !== "undefined") {
+    const param = new URLSearchParams(window.location.search).get("lang");
+    if (param === "pt" || param === "pt-br") return "pt";
+    if (param === "en") return "en";
+  }
+  return "en";
+}
+
 export default function App() {
+  const [lang, setLang] = useState<Language>(getInitialLanguage);
   const [schemaId, setSchemaId] = useState<SchemaId>("expense");
-  const [inputText, setInputText] = useState<string>(EXTRACTION_SCHEMAS.expense.sampleInput);
+  const [inputText, setInputText] = useState<string>(
+    () => TRANSLATIONS[getInitialLanguage()].schemas.expense.sampleInput
+  );
   const [mode, setMode] = useState<"demo" | "live">("demo");
   const [apiKey, setApiKey] = useState<string>("");
   const [model, setModel] = useState<GeminiModelId>("gemini-2.5-flash");
@@ -39,12 +52,18 @@ export default function App() {
   const [result, setResult] = useState<ExtractionResponse | null>(null);
   const [validation, setValidation] = useState<ValidationResult | null>(null);
 
-  const activeSchema = EXTRACTION_SCHEMAS[schemaId];
+  const t = TRANSLATIONS[lang];
+  const activeSchemaCopy = t.schemas[schemaId];
+
+  useEffect(() => {
+    document.documentElement.lang = lang === "pt" ? "pt-BR" : "en";
+  }, [lang]);
 
   // Run initial demo extraction once on first load so visitors immediately see structured output
   useEffect(() => {
     let cancelled = false;
-    extractWithDemoEngine("expense", EXTRACTION_SCHEMAS.expense.sampleInput).then((res) => {
+    const initialSample = TRANSLATIONS[getInitialLanguage()].schemas.expense.sampleInput;
+    extractWithDemoEngine("expense", initialSample).then((res) => {
       if (!cancelled) {
         setResult(res);
         setValidation(validateExtractedData("expense", res.data));
@@ -55,9 +74,27 @@ export default function App() {
     };
   }, []);
 
+  const handleLanguageChange = (nextLang: Language) => {
+    if (nextLang === lang) return;
+    const prevSample = TRANSLATIONS[lang].schemas[schemaId].sampleInput.trim();
+    const isUsingUnmodifiedSample = inputText.trim() === prevSample;
+    const nextSample = TRANSLATIONS[nextLang].schemas[schemaId].sampleInput;
+
+    setLang(nextLang);
+    if (isUsingUnmodifiedSample) {
+      setInputText(nextSample);
+      if (mode === "demo") {
+        extractWithDemoEngine(schemaId, nextSample).then((res) => {
+          setResult(res);
+          setValidation(validateExtractedData(schemaId, res.data));
+        });
+      }
+    }
+  };
+
   const handleSchemaChange = (nextId: SchemaId) => {
     setSchemaId(nextId);
-    setInputText(EXTRACTION_SCHEMAS[nextId].sampleInput);
+    setInputText(TRANSLATIONS[lang].schemas[nextId].sampleInput);
     setError(null);
     setResult(null);
     setValidation(null);
@@ -73,7 +110,7 @@ export default function App() {
 
   const handleRunExtraction = async () => {
     if (!inputText.trim()) {
-      setError("Please enter or upload some unstructured text to extract.");
+      setError(t.emptyInputError);
       return;
     }
 
@@ -95,7 +132,7 @@ export default function App() {
       setResult(response);
       setValidation(validateExtractedData(schemaId, response.data));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Extraction failed.");
+      setError(err instanceof Error ? err.message : t.extractionFailedError);
     } finally {
       setIsRunning(false);
     }
@@ -111,12 +148,30 @@ export default function App() {
           <div>
             <h1>Gemini Structured Extractor</h1>
             <p className="header-subtitle">
-              Type-safe structured data extraction via Gemini API <code>responseSchema</code> — built with React &amp; TypeScript.
+              {t.subtitlePrefix} <code>responseSchema</code> {t.subtitleSuffix}
             </p>
           </div>
         </div>
 
         <nav className="header-links" aria-label="Project links">
+          <div className="lang-toggle" role="group" aria-label="Language switch">
+            <button
+              type="button"
+              id="lang-en-btn"
+              className={lang === "en" ? "active" : ""}
+              onClick={() => handleLanguageChange("en")}
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              id="lang-pt-btn"
+              className={lang === "pt" ? "active" : ""}
+              onClick={() => handleLanguageChange("pt")}
+            >
+              PT-BR
+            </button>
+          </div>
           <a
             href="https://github.com/murillodejesus/gemini-structured-extractor"
             target="_blank"
@@ -124,7 +179,7 @@ export default function App() {
             className="header-link"
           >
             <Github size={15} />
-            Source Code
+            {t.sourceCode}
           </a>
           <a
             href="https://github.com/murillodejesus"
@@ -141,13 +196,13 @@ export default function App() {
       <main className="workbench">
         <section className="panel" aria-label="Extraction input and configuration">
           <div className="panel-header">
-            <h2>1. Schema &amp; Unstructured Input</h2>
-            <span className="helper-note">AI API Integration Demo</span>
+            <h2>{t.step1Title}</h2>
+            <span className="helper-note">{t.aiDemoBadge}</span>
           </div>
 
           <div className="schema-selector" role="group" aria-label="Choose extraction schema">
             {(Object.keys(EXTRACTION_SCHEMAS) as SchemaId[]).map((id) => {
-              const preset = EXTRACTION_SCHEMAS[id];
+              const localized = t.schemas[id];
               return (
                 <button
                   key={id}
@@ -156,23 +211,23 @@ export default function App() {
                   className={`schema-tab ${schemaId === id ? "active" : ""}`}
                   onClick={() => handleSchemaChange(id)}
                 >
-                  <span className="schema-tab-title">{preset.label}</span>
-                  <span className="schema-tab-sample">{preset.sampleLabel}</span>
+                  <span className="schema-tab-title">{localized.label}</span>
+                  <span className="schema-tab-sample">{localized.sampleLabel}</span>
                 </button>
               );
             })}
           </div>
 
-          <p className="schema-description">{activeSchema.shortDescription}</p>
+          <p className="schema-description">{activeSchemaCopy.shortDescription}</p>
 
           <div className="input-toolbar">
             <label htmlFor="raw-input" className="field-label">
-              Unstructured Text
+              {t.unstructuredText}
             </label>
             <div className="input-actions">
               <label className="btn-ghost" htmlFor="file-upload">
                 <Upload size={13} />
-                Load .txt / .csv
+                {t.loadFile}
                 <input
                   id="file-upload"
                   type="file"
@@ -184,10 +239,10 @@ export default function App() {
               <button
                 type="button"
                 className="btn-ghost"
-                onClick={() => setInputText(activeSchema.sampleInput)}
+                onClick={() => setInputText(activeSchemaCopy.sampleInput)}
               >
                 <RotateCcw size={13} />
-                Reset sample
+                {t.resetSample}
               </button>
             </div>
           </div>
@@ -198,12 +253,12 @@ export default function App() {
             rows={11}
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            placeholder="Paste a receipt, invoice email, CSV snippet, or voice note transcript..."
+            placeholder={t.inputPlaceholder}
           />
 
           <div className="mode-panel">
             <div className="mode-header">
-              <span className="field-label">Execution Mode</span>
+              <span className="field-label">{t.executionMode}</span>
               <div className="mode-switch" role="group" aria-label="Execution mode">
                 <button
                   type="button"
@@ -214,7 +269,7 @@ export default function App() {
                     setError(null);
                   }}
                 >
-                  Demo Mode (No Key)
+                  {t.demoModeBtn}
                 </button>
                 <button
                   type="button"
@@ -225,7 +280,7 @@ export default function App() {
                     setError(null);
                   }}
                 >
-                  Live Gemini API (BYOK)
+                  {t.liveModeBtn}
                 </button>
               </div>
             </div>
@@ -240,7 +295,7 @@ export default function App() {
                       type="password"
                       value={apiKey}
                       onChange={(e) => setApiKey(e.target.value)}
-                      placeholder="AIza... (kept in browser memory only)"
+                      placeholder={t.apiKeyPlaceholder}
                       autoComplete="off"
                     />
                   </div>
@@ -255,12 +310,14 @@ export default function App() {
                   </select>
                 </div>
                 <p className="privacy-note">
-                  Your API key stays strictly in local React state and talks directly to <code>generativelanguage.googleapis.com</code>. Nothing is logged or stored.
+                  {t.livePrivacyPrefix} <code>generativelanguage.googleapis.com</code>
+                  {t.livePrivacySuffix}
                 </p>
               </div>
             ) : (
               <p className="privacy-note">
-                Running local deterministic parser simulating the exact Gemini <code>responseSchema</code> contract. Switch to <strong>Live Gemini API</strong> anytime to call Google&apos;s endpoint directly.
+                {t.demoPrivacyPrefix} <code>responseSchema</code> {t.demoPrivacyMid}{" "}
+                <strong>{t.demoPrivacyStrong}</strong> {t.demoPrivacySuffix}
               </p>
             )}
           </div>
@@ -279,13 +336,13 @@ export default function App() {
             disabled={isRunning}
           >
             {isRunning ? <Sparkles size={16} className="spin" /> : <Play size={16} />}
-            {isRunning ? "Extracting structured data..." : "Run Extraction"}
+            {isRunning ? t.runningExtraction : t.runExtraction}
           </button>
         </section>
 
         <section className="panel" aria-label="Extraction output and schema inspector">
           <div className="panel-header">
-            <h2>2. Validated Output &amp; API Contract</h2>
+            <h2>{t.step2Title}</h2>
             <div className="right-tabs" role="tablist" aria-label="Inspector tabs">
               <button
                 type="button"
@@ -294,7 +351,7 @@ export default function App() {
                 className={rightTab === "output" ? "active" : ""}
                 onClick={() => setRightTab("output")}
               >
-                Result
+                {t.tabResult}
               </button>
               <button
                 type="button"
@@ -303,7 +360,7 @@ export default function App() {
                 className={rightTab === "schema" ? "active" : ""}
                 onClick={() => setRightTab("schema")}
               >
-                JSON Schema
+                {t.tabSchema}
               </button>
               <button
                 type="button"
@@ -312,22 +369,33 @@ export default function App() {
                 className={rightTab === "payload" ? "active" : ""}
                 onClick={() => setRightTab("payload")}
               >
-                REST Payload
+                {t.tabPayload}
               </button>
             </div>
           </div>
 
           {rightTab === "output" ? (
-            <OutputPanel schemaId={schemaId} result={result} validation={validation} />
+            <OutputPanel
+              schemaId={schemaId}
+              result={result}
+              validation={validation}
+              lang={lang}
+              t={t}
+            />
           ) : (
-            <SchemaInspector schemaId={schemaId} inputText={inputText} view={rightTab} />
+            <SchemaInspector
+              schemaId={schemaId}
+              inputText={inputText}
+              view={rightTab}
+              t={t}
+            />
           )}
         </section>
       </main>
 
       <footer className="app-footer">
         <p>
-          Handcrafted by <strong>Murillo de Jesus</strong> — demonstrating real-world AI API integration in web apps (structured data extraction, not AI code generation).
+          {t.footerBeforeName} <strong>Murillo de Jesus</strong> {t.footerAfterName}
         </p>
       </footer>
     </div>

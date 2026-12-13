@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EXTRACTION_SCHEMAS, validateExtractedData } from "./extractionSchemas";
+import { TRANSLATIONS } from "../i18n/translations";
 import { extractWithDemoEngine } from "../services/demoExtractor";
 import { buildGeminiRequest } from "../services/geminiClient";
 
@@ -11,18 +12,20 @@ describe("extractionSchemas & demoExtractor", () => {
     expect(validation.errors).toEqual([]);
   });
 
-  it("extracts and validates invoice sample", async () => {
-    const res = await extractWithDemoEngine("invoice", EXTRACTION_SCHEMAS.invoice.sampleInput);
-    const validation = validateExtractedData("invoice", res.data);
-    expect(validation.valid).toBe(true);
-    expect(validation.errors).toEqual([]);
+  it("extracts and validates invoice sample (EN & PT-BR)", async () => {
+    const enRes = await extractWithDemoEngine("invoice", EXTRACTION_SCHEMAS.invoice.sampleInput);
+    expect(validateExtractedData("invoice", enRes.data).valid).toBe(true);
+
+    const ptRes = await extractWithDemoEngine("invoice", TRANSLATIONS.pt.schemas.invoice.sampleInput);
+    expect(validateExtractedData("invoice", ptRes.data).valid).toBe(true);
   });
 
-  it("extracts and validates action_items sample", async () => {
-    const res = await extractWithDemoEngine("action_items", EXTRACTION_SCHEMAS.action_items.sampleInput);
-    const validation = validateExtractedData("action_items", res.data);
-    expect(validation.valid).toBe(true);
-    expect(validation.errors).toEqual([]);
+  it("extracts and validates action_items sample (EN & PT-BR)", async () => {
+    const enRes = await extractWithDemoEngine("action_items", EXTRACTION_SCHEMAS.action_items.sampleInput);
+    expect(validateExtractedData("action_items", enRes.data).valid).toBe(true);
+
+    const ptRes = await extractWithDemoEngine("action_items", TRANSLATIONS.pt.schemas.action_items.sampleInput);
+    expect(validateExtractedData("action_items", ptRes.data).valid).toBe(true);
   });
 
   it("rejects malformed payloads during validation", () => {

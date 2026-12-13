@@ -9,17 +9,20 @@ import type {
   ValidationResult,
 } from "../schemas/extractionSchemas";
 import type { ExtractionResponse } from "../services/geminiClient";
+import type { AppTranslations, Language } from "../i18n/translations";
 import { downloadTextFile, extractedRecordToCsv } from "../utils/exporters";
 
 interface OutputPanelProps {
   schemaId: SchemaId;
   result: ExtractionResponse | null;
   validation: ValidationResult | null;
+  lang: Language;
+  t: AppTranslations;
 }
 
-function formatMoney(amount: number, currency: string) {
+function formatMoney(amount: number, currency: string, lang: Language) {
   try {
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat(lang === "pt" ? "pt-BR" : "en-US", {
       style: "currency",
       currency: currency.length === 3 ? currency : "USD",
     }).format(amount);
@@ -31,9 +34,13 @@ function formatMoney(amount: number, currency: string) {
 function StructuredPreview({
   schemaId,
   data,
+  lang,
+  t,
 }: {
   schemaId: SchemaId;
   data: ExtractedRecord;
+  lang: Language;
+  t: AppTranslations;
 }) {
   if (schemaId === "expense" && "merchant" in data) {
     const exp = data as ExpenseExtraction;
@@ -41,23 +48,23 @@ function StructuredPreview({
       <div className="preview-stack">
         <div className="kv-grid">
           <div className="kv-item">
-            <span className="kv-label">Merchant</span>
+            <span className="kv-label">{t.kv.merchant}</span>
             <span className="kv-value">{exp.merchant}</span>
           </div>
           <div className="kv-item">
-            <span className="kv-label">Total</span>
-            <span className="kv-value kv-accent">{formatMoney(exp.totalAmount, exp.currency)}</span>
+            <span className="kv-label">{t.kv.total}</span>
+            <span className="kv-value kv-accent">{formatMoney(exp.totalAmount, exp.currency, lang)}</span>
           </div>
           <div className="kv-item">
-            <span className="kv-label">Date</span>
+            <span className="kv-label">{t.kv.date}</span>
             <span className="kv-value mono">{exp.date}</span>
           </div>
           <div className="kv-item">
-            <span className="kv-label">Payment</span>
+            <span className="kv-label">{t.kv.payment}</span>
             <span className="kv-value">{exp.paymentMethod}</span>
           </div>
           <div className="kv-item">
-            <span className="kv-label">Category</span>
+            <span className="kv-label">{t.kv.category}</span>
             <span className="tag-chip">{exp.category}</span>
           </div>
         </div>
@@ -66,10 +73,10 @@ function StructuredPreview({
           <table className="data-table">
             <thead>
               <tr>
-                <th>Item</th>
-                <th className="num">Qty</th>
-                <th className="num">Unit Price</th>
-                <th className="num">Subtotal</th>
+                <th>{t.kv.item}</th>
+                <th className="num">{t.kv.qty}</th>
+                <th className="num">{t.kv.unitPrice}</th>
+                <th className="num">{t.kv.subtotal}</th>
               </tr>
             </thead>
             <tbody>
@@ -77,8 +84,8 @@ function StructuredPreview({
                 <tr key={`${item.name}-${idx}`}>
                   <td>{item.name}</td>
                   <td className="num mono">{item.quantity}</td>
-                  <td className="num mono">{formatMoney(item.unitPrice, exp.currency)}</td>
-                  <td className="num mono">{formatMoney(item.quantity * item.unitPrice, exp.currency)}</td>
+                  <td className="num mono">{formatMoney(item.unitPrice, exp.currency, lang)}</td>
+                  <td className="num mono">{formatMoney(item.quantity * item.unitPrice, exp.currency, lang)}</td>
                 </tr>
               ))}
             </tbody>
@@ -94,28 +101,28 @@ function StructuredPreview({
       <div className="preview-stack">
         <div className="kv-grid">
           <div className="kv-item">
-            <span className="kv-label">Invoice #</span>
+            <span className="kv-label">{t.kv.invoiceNumber}</span>
             <span className="kv-value mono">{inv.invoiceNumber}</span>
           </div>
           <div className="kv-item">
-            <span className="kv-label">Status</span>
+            <span className="kv-label">{t.kv.status}</span>
             <span className={`status-pill status-${inv.status}`}>{inv.status}</span>
           </div>
           <div className="kv-item">
-            <span className="kv-label">Vendor</span>
+            <span className="kv-label">{t.kv.vendor}</span>
             <span className="kv-value">{inv.vendor}</span>
           </div>
           <div className="kv-item">
-            <span className="kv-label">Customer</span>
+            <span className="kv-label">{t.kv.customer}</span>
             <span className="kv-value">{inv.customer}</span>
           </div>
           <div className="kv-item">
-            <span className="kv-label">Issue / Due</span>
+            <span className="kv-label">{t.kv.issueDue}</span>
             <span className="kv-value mono">{inv.issueDate} → {inv.dueDate}</span>
           </div>
           <div className="kv-item">
-            <span className="kv-label">Total</span>
-            <span className="kv-value kv-accent">{formatMoney(inv.total, inv.currency)}</span>
+            <span className="kv-label">{t.kv.total}</span>
+            <span className="kv-value kv-accent">{formatMoney(inv.total, inv.currency, lang)}</span>
           </div>
         </div>
 
@@ -123,9 +130,9 @@ function StructuredPreview({
           <table className="data-table">
             <thead>
               <tr>
-                <th>Description</th>
-                <th className="num">Qty</th>
-                <th className="num">Amount</th>
+                <th>{t.kv.description}</th>
+                <th className="num">{t.kv.qty}</th>
+                <th className="num">{t.kv.amount}</th>
               </tr>
             </thead>
             <tbody>
@@ -133,7 +140,7 @@ function StructuredPreview({
                 <tr key={`${item.description}-${idx}`}>
                   <td>{item.description}</td>
                   <td className="num mono">{item.quantity}</td>
-                  <td className="num mono">{formatMoney(item.amount, inv.currency)}</td>
+                  <td className="num mono">{formatMoney(item.amount, inv.currency, lang)}</td>
                 </tr>
               ))}
             </tbody>
@@ -141,9 +148,9 @@ function StructuredPreview({
         </div>
 
         <div className="totals-bar">
-          <span>Subtotal: <strong className="mono">{formatMoney(inv.subtotal, inv.currency)}</strong></span>
-          <span>Tax: <strong className="mono">{formatMoney(inv.tax, inv.currency)}</strong></span>
-          <span>Total: <strong className="mono kv-accent">{formatMoney(inv.total, inv.currency)}</strong></span>
+          <span>{t.kv.subtotal}: <strong className="mono">{formatMoney(inv.subtotal, inv.currency, lang)}</strong></span>
+          <span>{t.kv.tax}: <strong className="mono">{formatMoney(inv.tax, inv.currency, lang)}</strong></span>
+          <span>{t.kv.total}: <strong className="mono kv-accent">{formatMoney(inv.total, inv.currency, lang)}</strong></span>
         </div>
       </div>
     );
@@ -154,7 +161,7 @@ function StructuredPreview({
     <div className="preview-stack">
       <div className="summary-box">
         <div className="summary-header">
-          <span className="kv-label">Summary</span>
+          <span className="kv-label">{t.kv.summary}</span>
           <span className={`status-pill status-${notes.sentiment}`}>{notes.sentiment}</span>
         </div>
         <p className="summary-text">{notes.summary}</p>
@@ -169,10 +176,10 @@ function StructuredPreview({
         <table className="data-table">
           <thead>
             <tr>
-              <th>Action Item</th>
-              <th>Owner</th>
-              <th>Due Date</th>
-              <th>Priority</th>
+              <th>{t.kv.actionItem}</th>
+              <th>{t.kv.owner}</th>
+              <th>{t.kv.dueDate}</th>
+              <th>{t.kv.priority}</th>
             </tr>
           </thead>
           <tbody>
@@ -193,16 +200,16 @@ function StructuredPreview({
   );
 }
 
-export function OutputPanel({ schemaId, result, validation }: OutputPanelProps) {
+export function OutputPanel({ schemaId, result, validation, lang, t }: OutputPanelProps) {
   const [viewMode, setViewMode] = useState<"structured" | "json">("structured");
   const [copied, setCopied] = useState(false);
 
   if (!result) {
     return (
       <div className="empty-state">
-        <p className="empty-title">No extraction run yet</p>
+        <p className="empty-title">{t.emptyTitle}</p>
         <p className="empty-desc">
-          Select a schema preset, keep the sample or paste your own unstructured text, and click <strong>Run Extraction</strong>.
+          {t.emptyDescPrefix} <strong>{t.emptyDescAction}</strong>.
         </p>
       </div>
     );
@@ -231,15 +238,17 @@ export function OutputPanel({ schemaId, result, validation }: OutputPanelProps) 
         <div className="meta-left">
           {validation?.valid ? (
             <span className="validation-badge valid">
-              <ShieldCheck size={14} /> Schema Valid
+              <ShieldCheck size={14} /> {t.schemaValid}
             </span>
           ) : (
             <span className="validation-badge invalid">
-              <AlertTriangle size={14} /> {validation?.errors.length || 0} Validation Issues
+              <AlertTriangle size={14} /> {validation?.errors.length || 0} {t.validationIssues}
             </span>
           )}
           <span className="meta-chip mono">{result.latencyMs}ms</span>
-          <span className="meta-chip">{result.mode === "live" ? `Live • ${result.model}` : "Demo Mode"}</span>
+          <span className="meta-chip">
+            {result.mode === "live" ? `${t.liveModePrefix} • ${result.model}` : t.demoModeTag}
+          </span>
         </div>
 
         <div className="view-toggle" role="tablist" aria-label="Output format">
@@ -250,7 +259,7 @@ export function OutputPanel({ schemaId, result, validation }: OutputPanelProps) 
             className={viewMode === "structured" ? "active" : ""}
             onClick={() => setViewMode("structured")}
           >
-            Structured
+            {t.viewStructured}
           </button>
           <button
             type="button"
@@ -259,7 +268,7 @@ export function OutputPanel({ schemaId, result, validation }: OutputPanelProps) 
             className={viewMode === "json" ? "active" : ""}
             onClick={() => setViewMode("json")}
           >
-            Raw JSON
+            {t.viewRawJson}
           </button>
         </div>
       </div>
@@ -273,7 +282,7 @@ export function OutputPanel({ schemaId, result, validation }: OutputPanelProps) 
       )}
 
       {viewMode === "structured" ? (
-        <StructuredPreview schemaId={schemaId} data={result.data} />
+        <StructuredPreview schemaId={schemaId} data={result.data} lang={lang} t={t} />
       ) : (
         <pre className="code-block">
           <code>{formattedJson}</code>
@@ -283,15 +292,15 @@ export function OutputPanel({ schemaId, result, validation }: OutputPanelProps) 
       <div className="export-bar">
         <button type="button" className="btn-secondary" onClick={handleCopy} id="copy-json-btn">
           {copied ? <Check size={14} /> : <Copy size={14} />}
-          {copied ? "Copied JSON" : "Copy JSON"}
+          {copied ? t.copiedJson : t.copyJson}
         </button>
         <button type="button" className="btn-secondary" onClick={handleDownloadJson} id="download-json-btn">
           <Download size={14} />
-          Export .json
+          {t.exportJson}
         </button>
         <button type="button" className="btn-secondary" onClick={handleDownloadCsv} id="download-csv-btn">
           <FileSpreadsheet size={14} />
-          Export .csv
+          {t.exportCsv}
         </button>
       </div>
     </div>
